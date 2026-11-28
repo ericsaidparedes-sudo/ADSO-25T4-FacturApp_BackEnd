@@ -1,6 +1,6 @@
 from sqlalchemy import Boolean, Column, Integer, String
 
-from models import Base
+from models import Base, session
 
 
 class Categories(Base):
@@ -16,6 +16,11 @@ class Categories(Base):
     def __init__(self, name, description=None):
         self.name = name
         self.description = description
+
+    def get_by_id(id):
+        """Trae una categoría por su id (o None si no existe)."""
+        category = session.query(Categories).filter(Categories.id == id).first()
+        return category
 
     def __repr__(self):
         return (
