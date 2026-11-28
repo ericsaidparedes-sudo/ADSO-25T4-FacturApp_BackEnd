@@ -5,6 +5,9 @@ from flask import Flask, jsonify
 from src.models import Base, engine, session
 # Se importan TODOS los modelos para que create_all() cree sus tablas
 from src.models.categories import Categories  # noqa: F401
+from src.models.clients import Clients  # noqa: F401
+from src.models.invoice_details import InvoiceDetails  # noqa: F401
+from src.models.invoices import Invoices  # noqa: F401
 from src.models.products import Products  # noqa: F401
 from src.models.users import Users  # noqa: F401
 from src.routes import register_routes
