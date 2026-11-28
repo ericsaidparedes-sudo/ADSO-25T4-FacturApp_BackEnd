@@ -1,0 +1,18 @@
+from flask import Flask
+
+from models import Base, engine
+from models.categories import Categories  # noqa: F401  (registra el modelo para que se cree su tabla)
+
+app = Flask(__name__)
+
+# Crea en MySQL las tablas de los modelos que no existan todavía
+Base.metadata.create_all(engine)
+
+
+@app.route('/')
+def hello_world():
+    return 'Hello, World!'
+
+
+if __name__ == '__main__':
+    app.run(debug=True)
