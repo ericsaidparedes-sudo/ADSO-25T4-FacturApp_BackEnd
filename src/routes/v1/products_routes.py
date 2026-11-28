@@ -3,8 +3,8 @@ from flask import Blueprint, jsonify, request
 from src.models.categories import Categories
 from src.models.products import Products
 
-# Blueprint: escucha las peticiones HTTP que llegan al endpoint /products
-products_bp = Blueprint('products', __name__)
+# Blueprint versión 1: escucha las peticiones HTTP que llegan a /api/v1/products
+products_bp = Blueprint('products_v1', __name__, url_prefix='/api/v1')
 
 
 def product_to_json(product):
@@ -20,13 +20,35 @@ def product_to_json(product):
     }
 
 
-# GET /products → traer todos los repuestos
+# GET /api/v1/products?page=1&per_page=10 → traer los repuestos POR PÁGINAS
 @products_bp.route('/products', methods=['GET'])
 def get_products():
-    products = Products.get()                      # la RUTA le pide los datos al MODELO
+    # Parámetros de consulta de la URL (si no llegan, se usan los valores por defecto)
+    page = request.args.get('page', 1, type=int)
+    per_page = request.args.get('per_page', 10, type=int)
+
+    errors = {}
+    if page < 1:
+        errors['page'] = 'Page must be 1 or greater'
+    if per_page < 1 or per_page > 100:
+        errors['per_page'] = 'Per page must be between 1 and 100'
+    if errors:
+        return validation_error_response(errors)
+
+    products, total = Products.get_paginated(page, per_page)   # la RUTA le pide los datos al MODELO
+    total_pages = (total + per_page - 1) // per_page           # división redondeando hacia arriba
+
     return jsonify({
         'success': True,
         'data': [product_to_json(product) for product in products],
+        'meta': {
+            'page': page,
+            'per_page': per_page,
+            'total_pages': total_pages,
+            'total_products': total,
+            'has_next': page < total_pages,     # ¿hay página siguiente?
+            'has_prev': page > 1,               # ¿hay página anterior?
+        },
     }), 200
 
 

@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, Float, ForeignKey, Integer, String
+from sqlalchemy import Boolean, Column, Float, ForeignKey, Integer, String, func
 
 from src.models import Base, session
 
@@ -25,10 +25,19 @@ class Products(Base):
 
     # ---------- Consultas a la base de datos (solo el MODELO habla con la BD) ----------
 
-    def get():
-        """Trae todos los repuestos."""
-        products = session.query(Products).all()
-        return products
+    # Ya NO existe un get() que traiga todo: con miles de repuestos tumbaría el sistema (clase 7)
+    def get_paginated(page, per_page):
+        """Trae solo los repuestos de una página y el total de repuestos."""
+        products = (
+            session.query(Products)
+            .order_by(Products.id)
+            .offset((page - 1) * per_page)    # se salta los repuestos de las páginas anteriores
+            .limit(per_page)                   # trae solo los de esta página
+            .all()
+        )
+        # Cuenta solo los ids (más barato que traer todos los registros para contarlos)
+        total = session.query(func.count(Products.id)).scalar()
+        return products, total
 
     def get_by_id(id):
         """Trae un repuesto por su id (o None si no existe)."""

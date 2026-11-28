@@ -1,22 +1,21 @@
-from flask import Flask
+from flask import Flask, jsonify
 
 from src.models import Base, engine
-from src.models.categories import Categories  # noqa: F401  (registra el modelo para que se cree su tabla)
-from src.models.products import Products  # noqa: F401
-from src.routes.products_routes import products_bp
+from src.routes import register_routes   # al importar las rutas también se importan los modelos que usan
 
 app = Flask(__name__)
 
 # Crea en MySQL las tablas de los modelos que no existan todavía
 Base.metadata.create_all(engine)
 
-# Registra las rutas (Blueprints). Si una ruta no se registra aquí, responde 404
-app.register_blueprint(products_bp)
+# Registra todas las rutas (están en src/routes/__init__.py)
+register_routes(app)
 
 
+# Health check: sirve para saber si la API está funcionando
 @app.route('/')
-def hello_world():
-    return 'Hello, World!'
+def health():
+    return jsonify({'success': True, 'message': 'API is running'}), 200
 
 
 if __name__ == '__main__':
