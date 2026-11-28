@@ -2,6 +2,7 @@ from flask import Flask
 
 from models import Base, engine
 from models.categories import Categories  # noqa: F401  (registra el modelo para que se cree su tabla)
+from models.products import Products  # noqa: F401
 
 app = Flask(__name__)
 
