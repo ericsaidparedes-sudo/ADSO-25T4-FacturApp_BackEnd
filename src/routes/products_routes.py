@@ -30,24 +30,27 @@ def get_products():
     }), 200
 
 
-# POST /products → crear un repuesto nuevo
-@products_bp.route('/products', methods=['POST'])
-def post_product():
-    data = request.get_json(silent=True) or {}    # lee el JSON que llega en el body
+def validate_product(data, current_product=None):
+    """Valida los datos de un repuesto (se usa en el POST y en el PUT para no repetir código).
 
+    current_product: el repuesto que se está actualizando (None si es uno nuevo).
+    Devuelve (datos_limpios, errores).
+    """
     name = data.get('name')
     description = data.get('description')
     price = data.get('price')
     stock = data.get('stock', 0)
     category_id = data.get('category_id')
 
-    # ---------- Validaciones: se juntan TODOS los errores y se responde una sola vez ----------
+    # Se juntan TODOS los errores y se responde una sola vez
     errors = {}
 
     if not name:
         errors['name'] = 'Name is required'
-    elif Products.get_by_name(name):               # el nombre no se puede repetir
-        errors['name'] = 'Name must be unique'
+    elif current_product is None or name != current_product.name:
+        # Solo se revisa si es nuevo o si le CAMBIARON el nombre (si es el mismo, es el mismo repuesto)
+        if Products.get_by_name(name):
+            errors['name'] = 'Name must be unique'
 
     if price is None:
         errors['price'] = 'Price is required'
@@ -71,15 +74,41 @@ def post_product():
     elif not Categories.get_by_id(category_id):    # la categoría debe existir (llave foránea)
         errors['category_id'] = 'Category does not exist'
 
-    if errors:
-        return jsonify({
-            'success': False,
-            'message': 'Errors in data validation',
-            'validation_errors': errors,
-        }), 400
+    clean_data = {
+        'name': name,
+        'description': description,
+        'price': price,
+        'stock': stock,
+        'category_id': category_id,
+    }
+    return clean_data, errors
 
-    # ---------- Guardar: el MODELO se encarga de la base de datos ----------
-    new_product = Products(name, description, price, stock, category_id)
+
+def validation_error_response(errors):
+    """Respuesta 400 con todos los errores de validación."""
+    return jsonify({
+        'success': False,
+        'message': 'Errors in data validation',
+        'validation_errors': errors,
+    }), 400
+
+
+def not_found_response():
+    """Respuesta 404 cuando el repuesto no existe."""
+    return jsonify({'success': False, 'message': 'Product not found'}), 404
+
+
+# POST /products → crear un repuesto nuevo
+@products_bp.route('/products', methods=['POST'])
+def post_product():
+    data = request.get_json(silent=True) or {}    # lee el JSON que llega en el body
+
+    clean_data, errors = validate_product(data)
+    if errors:
+        return validation_error_response(errors)
+
+    # El MODELO se encarga de guardar en la base de datos
+    new_product = Products(**clean_data)
     new_product.save()
 
     return jsonify({
@@ -87,3 +116,44 @@ def post_product():
         'message': 'Product created successfully',
         'data': product_to_json(new_product),
     }), 201
+
+
+# GET /products/<id> → traer UN repuesto por su id
+@products_bp.route('/products/<int:id>', methods=['GET'])
+def get_product(id):
+    product = Products.get_by_id(id)
+    if not product:
+        return not_found_response()
+
+    return jsonify({
+        'success': True,
+        'data': product_to_json(product),
+    }), 200
+
+
+# PUT /products/<id> → actualizar TODOS los datos de un repuesto
+@products_bp.route('/products/<int:id>', methods=['PUT'])
+def put_product(id):
+    product = Products.get_by_id(id)
+    if not product:
+        return not_found_response()
+
+    data = request.get_json(silent=True) or {}
+
+    # Primero se VALIDA (comparando con el nombre actual) y después se cambian los datos
+    clean_data, errors = validate_product(data, current_product=product)
+    if errors:
+        return validation_error_response(errors)
+
+    product.name = clean_data['name']
+    product.description = clean_data['description']
+    product.price = clean_data['price']
+    product.stock = clean_data['stock']
+    product.category_id = clean_data['category_id']
+    product.update()
+
+    return jsonify({
+        'success': True,
+        'message': 'Product updated successfully',
+        'data': product_to_json(product),
+    }), 200
