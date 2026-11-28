@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, Float, ForeignKey, Integer, String, func
+from sqlalchemy import Column, Float, ForeignKey, Integer, String, func
 
 from src.models import Base, session
 
@@ -9,56 +9,42 @@ class Products(Base):
     __tablename__ = 'products'
 
     id = Column(Integer, primary_key=True)
-    name = Column(String(255), unique=True, nullable=False)    # nombre único: no puede haber dos repuestos iguales
+    name = Column(String(255), unique=True, nullable=False)    # no puede haber dos repuestos con el mismo nombre
     description = Column(String(255), nullable=True)
-    price = Column(Integer, nullable=False)                     # precio en pesos colombianos (sin centavos)
-    stock = Column(Float, nullable=False, default=0)            # cantidad en bodega (Float: puede ser metros o litros)
+    price = Column(Float, nullable=False)                       # precio unitario en pesos
+    stock = Column(Float, default=0)                            # cantidad en bodega (puede ser metros o litros)
     category_id = Column(Integer, ForeignKey('categories.id'), nullable=False)  # llave foránea → categories
-    is_active = Column(Boolean, nullable=False, default=True, server_default='1')
+    active = Column(Integer, default=1)                         # 1 activo, 0 inactivo
 
-    def __init__(self, name, description, price, stock, category_id):
+    def __init__(self, name, price, category_id, description=None, stock=0):
         self.name = name
         self.description = description
         self.price = price
         self.stock = stock
         self.category_id = category_id
 
+    def __repr__(self):
+        return (f"<Product(id={self.id}, name='{self.name}', price={self.price}, stock={self.stock}, "
+                f"category_id={self.category_id}, active={self.active})>")
+
     # ---------- Consultas a la base de datos (solo el MODELO habla con la BD) ----------
 
-    # Ya NO existe un get() que traiga todo: con miles de repuestos tumbaría el sistema (clase 7)
+    # No existe un get() que traiga todo: con miles de repuestos tumbaría el sistema (clase 7)
     def get_paginated(page, per_page):
-        """Trae solo los repuestos de una página y el total de repuestos."""
-        products = (
-            session.query(Products)
-            .order_by(Products.id)
-            .offset((page - 1) * per_page)    # se salta los repuestos de las páginas anteriores
-            .limit(per_page)                   # trae solo los de esta página
-            .all()
-        )
-        # Cuenta solo los ids (más barato que traer todos los registros para contarlos)
-        total = session.query(func.count(Products.id)).scalar()
-        return products, total
+        total_products = session.query(func.count(Products.id)).scalar()   # cuenta solo los ids
+        products = (session.query(Products).order_by(Products.id)
+                    .offset((page - 1) * per_page).limit(per_page).all())
+        return products, total_products
 
-    def get_by_id(id):
-        """Trae un repuesto por su id (o None si no existe)."""
-        product = session.query(Products).filter(Products.id == id).first()
-        return product
+    def get_by_id(product_id):
+        return session.query(Products).filter_by(id=product_id).first()
 
     def get_by_name(name):
-        """Busca un repuesto con exactamente ese nombre (para validar que no se repita)."""
-        product = session.query(Products).filter(Products.name == name).first()
-        return product
+        return session.query(Products).filter_by(name=name).first()
 
     def save(self):
-        """Guarda un repuesto nuevo."""
         session.add(self)
         session.commit()
-        return self
 
     def update(self):
-        """Guarda los cambios de un repuesto que ya existe."""
         session.commit()
-        return self
-
-    def __repr__(self):
-        return f"<Product(id={self.id}, name='{self.name}', price={self.price}, stock={self.stock})>"

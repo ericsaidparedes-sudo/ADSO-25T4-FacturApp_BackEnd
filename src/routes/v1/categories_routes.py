@@ -1,143 +1,104 @@
 from flask import Blueprint, jsonify, request
 
 from src.models.categories import Categories
+from src.models.users import Role
+from src.utils.auth import role_required, token_required
+from src.utils.responses import error_response, paginated_response, read_pagination, validation_error_response
 
 # Blueprint versión 1: escucha las peticiones HTTP que llegan a /api/v1/categories
 categories_bp = Blueprint('categories_v1', __name__, url_prefix='/api/v1')
 
 
 def category_to_json(category):
-    """Convierte una categoría (objeto del modelo) en un diccionario para responder en JSON."""
     return {
         'id': category.id,
         'name': category.name,
         'description': category.description,
-        'is_active': category.is_active,
+        'active': category.active,
     }
 
 
-def validate_category(data, current_category=None):
-    """Valida los datos de una categoría (se usa en el POST y en el PUT).
+# GET /api/v1/categories?page=1&per_page=3 → listar categorías (ADMIN y SELLER)
+@categories_bp.route('/categories', methods=['GET'])
+@token_required
+@role_required(Role.ADMIN, Role.SELLER)
+def get_categories():
+    page, per_page, errors = read_pagination(request)
+    if errors:
+        return validation_error_response(errors)
+    categories, total = Categories.get_paginated(page, per_page)
+    return paginated_response(categories, category_to_json, page, per_page, total, 'categories')
 
-    current_category: la categoría que se está actualizando (None si es nueva).
-    Devuelve (datos_limpios, errores).
-    """
+
+# GET /api/v1/categories/<id> → una categoría (ADMIN y SELLER)
+@categories_bp.route('/categories/<int:category_id>', methods=['GET'])
+@token_required
+@role_required(Role.ADMIN, Role.SELLER)
+def get_category_by_id(category_id):
+    category = Categories.get_by_id(category_id)
+    if not category:
+        return error_response('Category not found', 404)
+    return jsonify(category_to_json(category)), 200
+
+
+# POST /api/v1/categories → crear una categoría (solo ADMIN)
+@categories_bp.route('/categories', methods=['POST'])
+@token_required
+@role_required(Role.ADMIN)
+def post_categories():
+    data = request.get_json(silent=True) or {}
     name = data.get('name')
     description = data.get('description')
 
     errors = {}
-
     if not name or not str(name).strip():
-        errors['name'] = 'Name is required'
-    else:
-        name = str(name).strip()
-        if len(name) > 255:
-            errors['name'] = 'Name must be at most 255 characters'
-        elif current_category is None or name != current_category.name:
-            # Solo se revisa si es nueva o si le CAMBIARON el nombre
-            if Categories.get_by_name(name):
-                errors['name'] = 'Name must be unique'
+        errors['name'] = 'name is required'
+    elif len(str(name)) > 255:
+        errors['name'] = 'name must be at most 255 characters'
+    elif Categories.get_by_name(name):
+        errors['name'] = 'name must be unique'
 
-    if description is not None and len(str(description)) > 255:
-        errors['description'] = 'Description must be at most 255 characters'
-
-    return {'name': name, 'description': description}, errors
-
-
-def validation_error_response(errors):
-    """Respuesta 400 con todos los errores de validación."""
-    return jsonify({
-        'success': False,
-        'message': 'Errors in data validation',
-        'validation_errors': errors,
-    }), 400
-
-
-def not_found_response():
-    """Respuesta 404 cuando la categoría no existe."""
-    return jsonify({'success': False, 'message': 'Category not found'}), 404
-
-
-# GET /api/v1/categories?page=1&per_page=10 → traer las categorías POR PÁGINAS
-@categories_bp.route('/categories', methods=['GET'])
-def get_categories():
-    page = request.args.get('page', 1, type=int)
-    per_page = request.args.get('per_page', 10, type=int)
-
-    errors = {}
-    if page < 1:
-        errors['page'] = 'Page must be 1 or greater'
-    if per_page < 1 or per_page > 100:
-        errors['per_page'] = 'Per page must be between 1 and 100'
     if errors:
         return validation_error_response(errors)
 
-    categories, total = Categories.get_paginated(page, per_page)
-    total_pages = (total + per_page - 1) // per_page
-
-    return jsonify({
-        'success': True,
-        'data': [category_to_json(category) for category in categories],
-        'meta': {
-            'page': page,
-            'per_page': per_page,
-            'total_pages': total_pages,
-            'total_categories': total,
-            'has_next': page < total_pages,
-            'has_prev': page > 1,
-        },
-    }), 200
-
-
-# GET /api/v1/categories/<id> → traer UNA categoría por su id
-@categories_bp.route('/categories/<int:id>', methods=['GET'])
-def get_category(id):
-    category = Categories.get_by_id(id)
-    if not category:
-        return not_found_response()
-
-    return jsonify({'success': True, 'data': category_to_json(category)}), 200
-
-
-# POST /api/v1/categories → crear una categoría nueva
-@categories_bp.route('/categories', methods=['POST'])
-def post_category():
-    data = request.get_json(silent=True) or {}
-
-    clean_data, errors = validate_category(data)
-    if errors:
-        return validation_error_response(errors)
-
-    new_category = Categories(**clean_data)
+    new_category = Categories(name=name, description=description)
     new_category.save()
-
-    return jsonify({
-        'success': True,
-        'message': 'Category created successfully',
-        'data': category_to_json(new_category),
-    }), 201
+    return jsonify(category_to_json(new_category)), 201
 
 
-# PUT /api/v1/categories/<id> → actualizar los datos de una categoría
-@categories_bp.route('/categories/<int:id>', methods=['PUT'])
-def put_category(id):
-    category = Categories.get_by_id(id)
+# PUT /api/v1/categories/<id> → actualizar una categoría (solo ADMIN). Solo cambia los campos que llegan.
+@categories_bp.route('/categories/<int:category_id>', methods=['PUT'])
+@token_required
+@role_required(Role.ADMIN)
+def put_categories(category_id):
+    category = Categories.get_by_id(category_id)
     if not category:
-        return not_found_response()
+        return error_response('Category not found', 404)
 
     data = request.get_json(silent=True) or {}
+    name = data.get('name')
+    description = data.get('description')
+    active = data.get('active')
 
-    # Primero se VALIDA (comparando con el nombre actual) y después se cambian los datos
-    clean_data, errors = validate_category(data, current_category=category)
+    # R1: validar primero, asignar después
+    errors = {}
+    if name is not None:
+        if not str(name).strip():
+            errors['name'] = 'name cannot be empty'
+        elif name != category.name and Categories.get_by_name(name):
+            errors['name'] = 'name must be unique'
+
+    if active is not None and active not in (0, 1):
+        errors['active'] = 'active must be 0 or 1'
+
     if errors:
         return validation_error_response(errors)
 
-    category.name = clean_data['name']
-    category.description = clean_data['description']
+    if name is not None:
+        category.name = name
+    if description is not None:
+        category.description = description
+    if active is not None:
+        category.active = active
     category.update()
-
-    return jsonify({
-        'success': True,
-        'message': 'Category updated successfully',
-        'data': category_to_json(category),
-    }), 200
+    return jsonify(category_to_json(category)), 200
