@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify, request
 
-from models.categories import Categories
-from models.products import Products
+from src.models.categories import Categories
+from src.models.products import Products
 
 # Blueprint: escucha las peticiones HTTP que llegan al endpoint /products
 products_bp = Blueprint('products', __name__)

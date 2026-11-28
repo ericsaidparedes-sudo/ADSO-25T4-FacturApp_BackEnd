@@ -1,6 +1,6 @@
 from sqlalchemy import Boolean, Column, Integer, String
 
-from models import Base, session
+from src.models import Base, session
 
 
 class Categories(Base):

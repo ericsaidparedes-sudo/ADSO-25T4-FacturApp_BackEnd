@@ -1,6 +1,6 @@
 from sqlalchemy import Boolean, Column, Float, ForeignKey, Integer, String
 
-from models import Base, session
+from src.models import Base, session
 
 
 class Products(Base):

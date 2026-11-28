@@ -23,7 +23,7 @@ El profe crea el modelo **`Products`**, con una **llave foránea** hacia `catego
 ```python
 # src/models/products.py
 from sqlalchemy import Boolean, Column, Float, ForeignKey, Integer, String
-from models import Base, session
+from src.models import Base, session
 
 class Products(Base):
     __tablename__ = 'products'
@@ -81,7 +81,7 @@ Son pares **llave: valor**. Una lista de registros es un **arreglo** `[...]`:
 
 ```python
 from flask import Blueprint, jsonify, request
-from models.products import Products
+from src.models.products import Products
 
 products_bp = Blueprint('products', __name__)      # "bp" = Blueprint (estándar del profe)
 
@@ -117,7 +117,7 @@ def post_product():
 
 ### Registrar la ruta en `app.py` (si no, sale 404 "Not Found")
 ```python
-from routes.products_routes import products_bp
+from src.routes.products_routes import products_bp
 app.register_blueprint(products_bp)
 ```
 Igual que con los modelos: **si no está registrado en `app.py`, el sistema no lo ve.**

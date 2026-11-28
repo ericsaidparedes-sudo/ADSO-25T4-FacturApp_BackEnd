@@ -95,7 +95,7 @@ Base = declarative_base()             # la clase "madre" de todos los modelos (t
 
 ### Paso 5 — Probar la conexión (`src/app.py`)
 ```python
-from models import Base, engine
+from src.models import Base, engine
 Base.metadata.create_all(engine)   # "conéctese y cree las tablas que falten"
 ```
 El profe probó a propósito con MySQL **apagado** para ver el error ("no se puede conectar a localhost"). Así sabía que **sí estaba intentando conectarse**. Luego lo prendió y salió otro error ("no existe la base de datos"). Creó la base `facturapp_25t4` en phpMyAdmin y entonces **funcionó sin errores**.
@@ -103,7 +103,7 @@ El profe probó a propósito con MySQL **apagado** para ver el error ("no se pue
 ### Paso 6 — Primer modelo: `src/models/categories.py`
 ```python
 from sqlalchemy import Boolean, Column, Integer, String
-from models import Base
+from src.models import Base
 
 class Categories(Base):                # hereda de Base → es una tabla
     __tablename__ = 'categories'       # nombre de la tabla en MySQL
@@ -124,7 +124,7 @@ class Categories(Base):                # hereda de Base → es una tabla
 ### Paso 7 — ¡La tabla no se creó! ¿Por qué?
 Porque **`app.py` es el centro**: si un modelo no se importa en `app.py`, el sistema **no sabe que existe**.
 ```python
-from models.categories import Categories   # ← con esto ya se crea la tabla
+from src.models.categories import Categories   # ← con esto ya se crea la tabla
 ```
 Al ejecutar, en la consola aparece el `CREATE TABLE categories (...)` que **generó SQLAlchemy solo**.
 

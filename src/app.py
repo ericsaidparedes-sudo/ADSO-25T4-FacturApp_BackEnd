@@ -1,9 +1,9 @@
 from flask import Flask
 
-from models import Base, engine
-from models.categories import Categories  # noqa: F401  (registra el modelo para que se cree su tabla)
-from models.products import Products  # noqa: F401
-from routes.products_routes import products_bp
+from src.models import Base, engine
+from src.models.categories import Categories  # noqa: F401  (registra el modelo para que se cree su tabla)
+from src.models.products import Products  # noqa: F401
+from src.routes.products_routes import products_bp
 
 app = Flask(__name__)
 
